@@ -279,6 +279,7 @@ h3 {
 }
 
 .nav {
+  position: relative;
   pointer-events: auto;
   display: flex;
   gap: 4px;
@@ -290,6 +291,8 @@ h3 {
 }
 
 .nav a {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 0.45em;
@@ -300,7 +303,7 @@ h3 {
   text-decoration: none;
   transition:
     background-color 0.15s,
-    color 0.15s;
+    color 0.3s;
 }
 
 .nav a:hover {
@@ -310,6 +313,29 @@ h3 {
 .nav a.is-active {
   background: var(--ink);
   color: var(--paper);
+}
+
+/* With script, one pill slides between the links instead of each link filling in. */
+.nav__pill {
+  position: absolute;
+  top: 6px;
+  left: 0;
+  height: calc(100% - 12px);
+  border-radius: 999px;
+  background: var(--ink);
+  pointer-events: none;
+  transition:
+    transform 0.5s var(--ease),
+    width 0.5s var(--ease);
+}
+
+.nav.has-pill a.is-active,
+.nav.has-pill a.is-active:hover {
+  background: transparent;
+}
+
+[tabindex="-1"]:focus-visible {
+  outline: none;
 }
 
 /* Hero */
@@ -842,19 +868,6 @@ h3 {
 .proj--api .proj__figure + p {
   margin-top: 8px;
   max-width: 20em;
-}
-
-.proj--api .btn {
-  margin-top: 26px;
-  box-shadow: 0 5px 0 var(--salmon);
-}
-
-.proj--api .btn:hover {
-  box-shadow: 0 7px 0 var(--paper);
-}
-
-.proj--api .btn:active {
-  box-shadow: 0 0 0 var(--salmon);
 }
 
 .shots {

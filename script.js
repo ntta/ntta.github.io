@@ -26,37 +26,121 @@
     reveals.forEach((el) => seen.observe(el));
   }
 
-  // Nav: mark the section in view.
-  const links = [...document.querySelectorAll(".nav a")];
+  // Nav: one pill slides to the section in view.
+  const root = document.documentElement;
+  const nav = document.querySelector(".nav");
+  const links = [...nav.querySelectorAll("a")];
   const sections = links.map((a) => document.querySelector(a.getAttribute("href")));
-  const setActive = () => {
-    const line = window.scrollY + window.innerHeight * 0.4;
-    let current = 0;
-    sections.forEach((section, i) => {
-      if (section && section.offsetTop <= line) current = i;
-    });
-    const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
-    if (atEnd) current = links.length - 1;
+  const pill = document.createElement("span");
+  pill.className = "nav__pill";
+  pill.setAttribute("aria-hidden", "true");
+  nav.prepend(pill);
+
+  let current = -1;
+  const placePill = () => {
+    const link = links[current];
+    if (!link) return;
+    pill.style.width = `${link.offsetWidth}px`;
+    pill.style.transform = `translateX(${link.offsetLeft}px)`;
+  };
+  const activate = (index) => {
+    if (index === current) return;
+    current = index;
     links.forEach((a, i) => {
       a.classList.toggle("is-active", i === current);
       if (i === current) a.setAttribute("aria-current", "true");
       else a.removeAttribute("aria-current");
     });
+    placePill();
   };
+  const sectionInView = () => {
+    if (window.innerHeight + window.scrollY >= root.scrollHeight - 4) return links.length - 1;
+    const line = window.scrollY + window.innerHeight * 0.3;
+    let index = 0;
+    sections.forEach((section, i) => {
+      if (section && section.offsetTop <= line) index = i;
+    });
+    return index;
+  };
+
+  pill.style.transition = "none";
+  activate(sectionInView());
+  nav.classList.add("has-pill");
+  void pill.offsetWidth;
+  pill.style.transition = "";
+  window.addEventListener("resize", placePill);
+  if (document.fonts) document.fonts.ready.then(placePill);
+
+  // In-page links glide to their section. The clicked link stays marked for the whole
+  // trip, so the pill goes straight there instead of stopping at each section on the way.
+  root.style.scrollBehavior = "auto";
+  let gliding = false;
+  let landed = -1;
+  let frame = 0;
+  const stopGlide = () => {
+    cancelAnimationFrame(frame);
+    gliding = false;
+  };
+  const glideTo = (target) => {
+    const limit = root.scrollHeight - window.innerHeight;
+    const top = target.id === "home" ? 0 : target.getBoundingClientRect().top + window.scrollY - 24;
+    const end = Math.max(0, Math.min(limit, top));
+    const start = window.scrollY;
+    const distance = end - start;
+    stopGlide();
+    landed = end;
+    if (reduced || Math.abs(distance) < 2) {
+      window.scrollTo(0, end);
+      return;
+    }
+    const duration = Math.min(1100, 450 + Math.abs(distance) * 0.25);
+    const began = performance.now();
+    gliding = true;
+    const tick = (now) => {
+      const t = Math.min(1, (now - began) / duration);
+      const eased = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      window.scrollTo(0, start + distance * eased);
+      if (t < 1) frame = requestAnimationFrame(tick);
+      else gliding = false;
+    };
+    frame = requestAnimationFrame(tick);
+  };
+
+  document.addEventListener("click", (event) => {
+    const link = event.target.closest('a[href^="#"]');
+    const target = link && document.querySelector(link.getAttribute("href"));
+    if (!target) return;
+    event.preventDefault();
+    const index = sections.indexOf(target);
+    if (index >= 0) activate(index);
+    history.pushState(null, "", link.getAttribute("href"));
+    glideTo(target);
+    target.setAttribute("tabindex", "-1");
+    target.focus({ preventScroll: true });
+  });
+
+  // Scrolling by hand stops a glide.
+  window.addEventListener("wheel", stopGlide, { passive: true });
+  window.addEventListener("touchmove", stopGlide, { passive: true });
+  window.addEventListener("keydown", (event) => {
+    if (["ArrowUp", "ArrowDown", "PageUp", "PageDown", "Home", "End", " "].includes(event.key)) stopGlide();
+  });
+
+  // The pill follows the page, except during a glide and while resting where one landed.
   let ticking = false;
   window.addEventListener(
     "scroll",
     () => {
-      if (ticking) return;
+      if (ticking || gliding || Math.abs(window.scrollY - landed) < 2) return;
       ticking = true;
       requestAnimationFrame(() => {
-        setActive();
+        landed = -1;
+        activate(sectionInView());
         ticking = false;
       });
     },
     { passive: true },
   );
-  setActive();
 
   // Typed role line.
   const typed = document.getElementById("typed");
